@@ -19,7 +19,6 @@
         <m2:LockScreen Notification="badgeAndTileText" BadgeLogo="images\BadgeLogo.png" />
         <m2:DefaultTile Wide310x150Logo="images\Wide310x150Logo.png" DefaultSize="wide310x150Logo" Square70x70Logo="images\Square70x70Logo.png" Square310x310Logo="images\Square310x310Logo.png" ShortName="Anemo LockWizard">
           <m2:ShowNameOnTiles>
-            <m2:ShowOn Tile="square150x150Logo" />
             <m2:ShowOn Tile="wide310x150Logo" />
             <m2:ShowOn Tile="square310x310Logo" />
           </m2:ShowNameOnTiles>
