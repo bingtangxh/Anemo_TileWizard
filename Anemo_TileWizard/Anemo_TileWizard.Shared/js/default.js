@@ -17,7 +17,7 @@ var imageData = []; // 存储所有图片数据
         const errors = document.getElementById("errors");
         errors.textContent = '';
         const shapes = document.getElementById("shapes");
-        // shapes.textContent = '';
+        shapes.textContent = '';
         if (!isPhoneMode) { registerTileUpdateTask(); }
         var taskShape = '';
         if (args.detail.kind === activation.ActivationKind.launch) {
@@ -101,14 +101,9 @@ var imageData = []; // 存储所有图片数据
             } else {
                 taskShape += "本程序已被允许后台运行。\n";
             }
-            if (Windows.Storage.ApplicationData.current.localSettings.values["lastRun"]) {
-                taskShape += ("上次后台任务触发时间：" + Windows.Storage.ApplicationData.current.localSettings.values["lastRun"] + '\n');
-            } else {
-                taskShape += "后台任务似乎从未触发！\n";
-            }
             displayShape("step 的数值：" + Windows.Storage.ApplicationData.current.localSettings.values["step"]);
             displayShape(taskShape);
-            if (true) { shapes.textContent = ''; }
+            if (!isPhoneMode) { displayLastBackgroundTaskRun(); }
             args.setPromise(WinJS.UI.processAll());
         }
     };
@@ -603,6 +598,33 @@ function copyDescription() {
 function displayError(str) {
     const errors=document.getElementById("errors");
     errors.textContent = str + '\n' +errors.textContent;
+}
+
+function displayLastBackgroundTaskRun() {
+    var settings = Windows.Storage.ApplicationData.current.localSettings.values;
+    if (!settings["lastRun"]) {
+        displayShape("尚无后台任务运行记录。\n");
+        return;
+    }
+    var status = settings["lastBackgroundUpdateStatus"];
+    var statusText;
+    switch (status) {
+        case "Succeeded": statusText = "成功"; break;
+        case "Failed": statusText = "失败"; break;
+        case "Canceled": statusText = "已被系统取消"; break;
+        case "Skipped": statusText = "已跳过自动更新（后台自动更新开关未开启）"; break;
+        case "Running": statusText = "运行中，或上次任务中断后未能记录结果"; break;
+        default: statusText = "未知（旧版本未记录状态）"; break;
+    }
+    var message = "上次后台任务触发时间：" + settings["lastRun"] + '\n' +
+        "上次后台任务状态：" + statusText + '\n';
+    if (settings["lastBackgroundUpdateCompletedAt"]) {
+        message += "上次后台任务结束时间：" + settings["lastBackgroundUpdateCompletedAt"] + '\n';
+    }
+    if (settings["lastBackgroundUpdateError"]) {
+        message += "后台任务错误：" + settings["lastBackgroundUpdateError"] + '\n';
+    }
+    displayShape(message);
 }
 
 function displayShape(str) {
