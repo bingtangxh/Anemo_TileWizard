@@ -58,28 +58,37 @@ var imageData = []; // 存储所有图片数据
                 
                 var isWallpaperSubmissionEnabled_CheckBox = document.getElementById("isWallpaperSubmissionEnabled_CheckBox");
                 isWallpaperSubmissionEnabled_CheckBox.checked = Windows.Storage.ApplicationData.current.localSettings.values["isWallpaperSubmissionEnabled"] || !Windows.Storage.ApplicationData.current.localSettings.values["isItNotBeRunFirstTime"];
+                // 这个需要在第一次运行时默认勾选
                 isWallpaperSubmissionEnabled_CheckBox.addEventListener("change", function (e) {
                     Windows.Storage.ApplicationData.current.localSettings.values["isWallpaperSubmissionEnabled"] = isWallpaperSubmissionEnabled_CheckBox.checked;
                 });
                 var switchtoPrevWallpaperAfterDownload_CheckBox = document.getElementById("switchtoPrevWallpaperAfterDownload_CheckBox");
-                switchtoPrevWallpaperAfterDownload_CheckBox.checked = Windows.Storage.ApplicationData.current.localSettings.values["switchtoPrevWallpaperAfterDownload_CheckBox"] || !Windows.Storage.ApplicationData.current.localSettings.values["isItNotBeRunFirstTime"];
+                switchtoPrevWallpaperAfterDownload_CheckBox.checked = Windows.Storage.ApplicationData.current.localSettings.values["switchtoPrevWallpaperAfterDownload"] || !Windows.Storage.ApplicationData.current.localSettings.values["isItNotBeRunFirstTime"];
+                // 这个也需要在第一次运行的时候默认勾选
                 switchtoPrevWallpaperAfterDownload_CheckBox.addEventListener("change", function (e) {
-                    Windows.Storage.ApplicationData.current.localSettings.values["switchtoPrevWallpaperAfterDownload_CheckBox"] = switchtoPrevWallpaperAfterDownload_CheckBox.checked;
+                    Windows.Storage.ApplicationData.current.localSettings.values["switchtoPrevWallpaperAfterDownload"] = switchtoPrevWallpaperAfterDownload_CheckBox.checked;
+                });
+                var autoUpdateWallpaperIntheBackground_CheckBox = document.getElementById("autoUpdateWallpaperIntheBackground_CheckBox");
+                autoUpdateWallpaperIntheBackground_CheckBox.checked = Windows.Storage.ApplicationData.current.localSettings.values["autoUpdateWallpaperIntheBackground"];
+                // 这个不需要在第一次运行的时候默认勾选
+                autoUpdateWallpaperIntheBackground_CheckBox.addEventListener("change", function (e) {
+                    Windows.Storage.ApplicationData.current.localSettings.values["autoUpdateWallpaperIntheBackground"] = autoUpdateWallpaperIntheBackground_CheckBox.checked;
                 });
                 checkTileUpdateTaskRegistered();
             }
             var isDescriptionCopyEnabledWhileSwitchingWallpaper_CheckBox = document.getElementById("isDescriptionCopyEnabledWhileSwitchingWallpaper_CheckBox");
             isDescriptionCopyEnabledWhileSwitchingWallpaper_CheckBox.checked = Windows.Storage.ApplicationData.current.localSettings.values["isDescriptionCopyEnabledWhileSwitchingWallpaper"] || !Windows.Storage.ApplicationData.current.localSettings.values["isItNotBeRunFirstTime"];
-
+            // 这个也需要在第一次运行时默认勾选
             isDescriptionCopyEnabledWhileSwitchingWallpaper_CheckBox.addEventListener("change", function (e) {
                 Windows.Storage.ApplicationData.current.localSettings.values["isDescriptionCopyEnabledWhileSwitchingWallpaper"] = isDescriptionCopyEnabledWhileSwitchingWallpaper_CheckBox.checked;
             });
             if (!Windows.Storage.ApplicationData.current.localSettings.values["isItNotBeRunFirstTime"]) {
                 if (!isPhoneMode) {
                     isWallpaperSubmissionEnabled_CheckBox.checked = Windows.Storage.ApplicationData.current.localSettings.values["isWallpaperSubmissionEnabled"] = true;
-                    switchtoPrevWallpaperAfterDownload_CheckBox.checked = Windows.Storage.ApplicationData.current.localSettings.values["switchtoPrevWallpaperAfterDownload_CheckBox"] = true;
+                    switchtoPrevWallpaperAfterDownload_CheckBox.checked = Windows.Storage.ApplicationData.current.localSettings.values["switchtoPrevWallpaperAfterDownload"] = true;
                 }
                 Windows.Storage.ApplicationData.current.localSettings.values["isDescriptionCopyEnabledWhileSwitchingWallpaper"] = true;
+                // 这上面的设置为 true 是因为上面的 !isItNotBeRunFirstTime 只设置了 UI 层面为 true ，还没有修改保存的设置值为 true，下面这个就是将 isItNotBeRunFirstTime 变为 true，以后想变为 false 只能卸载重装该软件
                 Windows.Storage.ApplicationData.current.localSettings.values["isItNotBeRunFirstTime"] = true;
             }
             getBingWallpaper();
