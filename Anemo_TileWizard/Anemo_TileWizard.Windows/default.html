@@ -18,7 +18,7 @@
             var iter = Windows.ApplicationModel.Background.BackgroundTaskRegistration.allTasks.first();
             while (iter.hasCurrent) {
                 if (iter.current.value.name === taskName) {
-                    displayShape('已注册，无需重复注册');
+                    // displayShape('已注册，无需重复注册');
                     return;
                 }
                 iter.moveNext();
@@ -59,7 +59,7 @@
                 var task = iter.current.value;
                 if (task.name === taskName) {
                     found = true;
-                    displayShape("已在 background.BackgroundTaskRegistration.allTasks 中找到 TileUpdateTask");
+                    // displayShape("已在 background.BackgroundTaskRegistration.allTasks 中找到 TileUpdateTask");
                     break;
                 }
                 iter.moveNext();
@@ -289,11 +289,14 @@
                     data-win-options="{label:'滚回 Rbk.', icon:'&#xE1C5;', section:'global', tooltip:'让文本框的内容变回上一次提交的状态 Copy the strings last saved to inputboxes'}"
                     onclick="getTile()"></button>
             <button data-win-control="WinJS.UI.AppBarCommand"
-                    data-win-options="{label:'清空 Clr.', icon:'&#xE106;', section:'global', tooltip:'让文本框的内容都变成空的 Erase all the inputboxes'}"
+                    data-win-options="{label:'清空 Clr.', icon:'&#xE106;', section:'global', tooltip:'清空文本框、状态和错误日志 Clear inputboxes, status and error logs'}"
                     onclick="eraseInputBox()"></button>
             <button data-win-control="WinJS.UI.AppBarCommand"
                     data-win-options="{label:'关于 About', icon:'emoji2', section:'global', tooltip:'关于本程序 About this program'}"
                     onclick="about()"></button>
+            <button data-win-control="WinJS.UI.AppBarCommand" id="reloadWallpaperButton"
+                    data-win-options="{label:'重下壁纸 Reload', icon:'refresh', section:'global', tooltip:'重新获取必应壁纸 Reload Bing wallpaper'}"
+                    onclick="getBingWallpaper()"></button>
             <button data-win-control="WinJS.UI.AppBarCommand" id="downloadButton"
                     data-win-options="{label:'下载 DL', icon:'download', section:'global', tooltip:'下载壁纸 Download the wallpaper'}"
                     onclick="saveImagetoLocal(currentWallpaperIndex)"></button>

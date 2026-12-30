@@ -136,11 +136,14 @@
                         data-win-options="{label:'滚回 Rollback', icon:'&#xE1C5;', section:'selection', tooltip:'让文本框的内容变回上一次提交的状态'}"
                         onclick="getTile()"></button>
                 <button data-win-control="WinJS.UI.AppBarCommand"
-                        data-win-options="{label:'清空 Clear', icon:'&#xE106;', section:'selection', tooltip:'让文本框的内容都变成空的'}"
+                        data-win-options="{label:'清空 Clear', icon:'&#xE106;', section:'selection', tooltip:'清空文本框、状态和错误日志'}"
                         onclick="eraseInputBox()"></button>
                 <button data-win-control="WinJS.UI.AppBarCommand"
                         data-win-options="{label:'关于 About', icon:'emoji2', section:'selection', tooltip:'关于本程序'}"
                         onclick="about()"></button>
+                <button data-win-control="WinJS.UI.AppBarCommand" id="reloadWallpaperButton"
+                        data-win-options="{label:'重下壁纸 Reload Wallpaper', icon:'refresh', section:'selection', tooltip:'重新获取必应壁纸 Reload Bing wallpaper'}"
+                        onclick="getBingWallpaper()"></button>
                 <button data-win-control="WinJS.UI.AppBarCommand" id="openinBrowserButton"
                         data-win-options="{label:'浏览器打开 Open in Browser', icon:'&#xE114;', section:'selection'}"
                         onclick="openinBrowser()"></button>

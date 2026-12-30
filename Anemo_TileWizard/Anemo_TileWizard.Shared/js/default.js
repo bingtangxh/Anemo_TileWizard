@@ -102,8 +102,8 @@ var imageData = []; // 存储所有图片数据
                 taskShape += "本程序已被允许后台运行。\n";
             }
             if (!isPhoneMode) {
-                displayShape("step 的数值：" + Windows.Storage.ApplicationData.current.localSettings.values["step"]);
-                displayShape(taskShape);
+                // displayShape("step 的数值：" + Windows.Storage.ApplicationData.current.localSettings.values["step"]);
+                // displayShape(taskShape);
                     displayLastBackgroundTaskRun();
             }
             args.setPromise(WinJS.UI.processAll());
@@ -237,6 +237,8 @@ function saveTile(str0, str1, str2, str3, str4) {
 }
 
 function eraseInputBox() {
+    document.getElementById("shapes").textContent = "";
+    document.getElementById("errors").textContent = "";
     document.getElementById("tileDetail0").value = "";
     document.getElementById("tileDetail1").value = "";
     document.getElementById("tileDetail2").value = "";
@@ -257,6 +259,100 @@ function isTodayThursday() {
     return new Date().getDay() === 4; // 4代表星期四
 }
 
+// 保留诊断用的错误码，屏幕上只显示简短摘要。
+function summarizeBingRequestError(error) {
+    function read(name) {
+        try { return error && error[name]; } catch (ignored) { return null; }
+    }
+    function shortText(value) {
+        return String(value || "").replace(/\s+/g, " ").substring(0, 120);
+    }
+    var parts = [];
+    var status = read("status");
+    if (status !== undefined && status !== null) {
+        parts.push(Number(status) === 0 ? "未取得 HTTP 响应" : "HTTP " + status + " " + shortText(read("statusText")));
+    }
+    var number = read("number");
+    if (number !== undefined && number !== null && isFinite(Number(number))) {
+        var code = "0x" + ("00000000" + (Number(number) >>> 0).toString(16).toUpperCase()).slice(-8);
+        parts.push(code === "0x80072EFD" ? "无法连接服务器（" + code + "）" : "HRESULT: " + code);
+    }
+    var message = shortText(read("message") || (typeof error === "string" ? error : ""));
+    if (message && message !== "Unknown runtime error") { parts.push(message); }
+    return parts.join("；") || "请求失败，未提供错误码";
+}
+
+function formatBingRequestError(error, requestUrl) {
+    var xhrError = error && error.bingXhrError;
+    var nativeError = xhrError ? error.bingNativeError : error;
+    var lines = [];
+    if (xhrError) {
+        lines.push("XHR：" + summarizeBingRequestError(xhrError) + "\nWinRT：" + summarizeBingRequestError(nativeError));
+    } else {
+        lines.push(summarizeBingRequestError(error));
+    }
+    if (nativeError && Number(nativeError.number) === -2147012867) {
+        lines.push("请重试或切换网络，使用代理可能有助于改善。");
+    } else if (xhrError || (error && error.status === 0)) {
+        lines.push("请重试或检查网络、代理及系统时间。");
+    }
+    return lines.join("\n");
+}
+
+// 仅在 XHR 无可用 HTTP 响应时，用 WinRT HTTP 重试同一地址一次。
+function requestBingMetadata(apiUrl) {
+    var headers = {
+        "Cache-Control": "no-cache",
+        "Pragma": "no-cache",
+        "If-Modified-Since": "Thu, 01 Jan 1970 00:00:00 GMT"
+    };
+    return WinJS.xhr({
+        url: apiUrl,
+        customRequestInitializer: function (xhr) { xhr.timeout = 20000; },
+        headers: headers
+    }).then(null, function (xhrError) {
+        if (!xhrError || xhrError.status !== 0) { throw xhrError; }
+        var client;
+        var response;
+        var operation;
+        function close() {
+            if (response) { response.close(); }
+            if (client) { client.close(); }
+        }
+        try {
+            client = new Windows.Web.Http.HttpClient();
+            for (var name in headers) {
+                if (headers.hasOwnProperty(name)) {
+                    client.defaultRequestHeaders.tryAppendWithoutValidation(name, headers[name]);
+                }
+            }
+            operation = client.getAsync(new Windows.Foundation.Uri(apiUrl)).then(function (result) {
+                response = result;
+                return response.content.readAsStringAsync().then(function (body) {
+                    var resultData = {
+                        status: Number(response.statusCode),
+                        statusText: response.reasonPhrase,
+                        responseText: body
+                    };
+                    if (!response.isSuccessStatusCode) { throw resultData; }
+                    return resultData;
+                });
+            });
+        } catch (error) {
+            close();
+            throw { bingXhrError: xhrError, bingNativeError: error };
+        }
+        return WinJS.Promise.timeout(20000, operation).then(function (result) {
+            close();
+            displayShape("XHR 未取得 HTTP 响应，已通过 WinRT HttpClient 获取壁纸信息。");
+            return result;
+        }, function (error) {
+            close();
+            throw { bingXhrError: xhrError, bingNativeError: error };
+        });
+    });
+}
+
 // 获取当天所有Bing壁纸的函数
 function getBingWallpaper() {
     // 首先检查网络状态
@@ -267,23 +363,10 @@ function getBingWallpaper() {
         // 有网络连接，尝试获取Bing壁纸
         // var useEnglishDescription_CheckBox = document.getElementById("useEnglishDescription_CheckBox");
         var apiUrl;
-        if (true) {
-            apiUrl = 'https://www.bing.com/HPImageArchive.aspx?format=js&idx=0&n=8&mkt=en-US'; // n=8 表示获取8张壁纸
-        } else {
-            apiUrl = 'https://www.bing.com/HPImageArchive.aspx?format=js&idx=0&n=8&mkt=zh-CN'; // n=8 表示获取8张壁纸
-        }
+        apiUrl = 'https://www.bing.com/HPImageArchive.aspx?format=js&idx=0&n=8&mkt=en-US';
         apiUrl += '&_ts=' + Date.now();
         // 使用传统的Promise错误处理方式
-        WinJS.xhr({
-            url: apiUrl,
-            timeout: 5000,
-            headers: {
-            "Cache-Control": "no-cache",
-            "Pragma": "no-cache",
-            "If-Modified-Since": "Thu, 01 Jan 1970 00:00:00 GMT",
-            //"Accept-Language": "en-US"
-        }
-        }).then(
+        return requestBingMetadata(apiUrl).then(
             function (response) {
                 try {
                     var data = JSON.parse(response.responseText);
@@ -309,7 +392,7 @@ function getBingWallpaper() {
             },
             function (error) { // 这是Promise的reject处理函数
                 console.error('获取Bing壁纸失败:', error);
-                displayError('获取数据失败，已经调用默认的背景，无法设置为锁屏壁纸，也不能复制描述。看看是不是系统时间不准。\nGetting data from Bing failed. May be it is due to too wrong system date & time.');
+                displayError(formatBingRequestError(error, apiUrl));
                 useLocalImage = true;
                 useLocalBackground();
             }
@@ -322,54 +405,6 @@ function getBingWallpaper() {
         useLocalImage = true;
         useLocalBackground();
     }
-}
-
-function getBingWallpaper_old() {
-    // var useEnglishDescription_CheckBox = document.getElementById("useEnglishDescription_CheckBox");
-    var apiUrl;
-    if (true) {
-        apiUrl = 'https://www.bing.com/HPImageArchive.aspx?format=js&idx=0&n=8&mkt=en-US'; // n=8 表示获取8张壁纸
-    } else {
-        apiUrl = 'https://www.bing.com/HPImageArchive.aspx?format=js&idx=0&n=8&mkt=zh-CN'; // n=8 表示获取8张壁纸
-    }
-    // 显示进度条
-    var progressRing = document.querySelector('.progress-ring').winControl;
-    //progressRing.start();
-
-    // 发起API请求
-    WinJS.xhr({ url: apiUrl })
-        .then(function (response) {
-            var data = JSON.parse(response.responseText);
-            imageData = data.images; // 获取所有壁纸数据
-            
-
-            // 遍历所有壁纸并创建图片元素
-            for (var i = 0; i < imageData.length; i++) {
-                var imageUrl = 'https://www.bing.com' + imageData[i].url;
-                var imageElement = document.createElement('img');
-                imageElement.src = imageUrl;
-                imageElement.alt = imageData[i].copyright;
-                images.push(imageElement); // 将图片元素存入数组
-            }
-
-            // 显示第一张图片
-            if (images.length > 0) {
-                images[currentWallpaperIndex].classList.add('active');
-            }
-
-            // 启用切换按钮和保存按钮
-            /*document.getElementById('save-button').disabled = false;
-            document.getElementById('set-lock-screen-button').disabled = false;
-            //document.getElementById('set-tile-button').disabled = false;*/
-        })
-    /*.catch(function (error) {
-        console.error('获取Bing壁纸失败:', error);
-        document.getElementById('slideshow-container').innerHTML = '<p>无法加载Bing壁纸，请稍后再试。</p>';
-    })
-    .done(function () {
-        // 隐藏进度条
-        progressRing.stop();
-    })*/;
 }
 
 // 这个函数在获取失败时被调用
@@ -626,7 +661,7 @@ function displayLastBackgroundTaskRun() {
     if (settings["lastBackgroundUpdateError"]) {
         message += "后台任务错误：" + settings["lastBackgroundUpdateError"] + '\n';
     }
-    displayShape(message);
+    // displayShape(message);
 }
 
 function displayShape(str) {
