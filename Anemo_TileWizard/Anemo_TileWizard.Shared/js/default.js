@@ -20,7 +20,7 @@ var imageData = []; // 存储所有图片数据
         shapes.textContent = '';
         if (!isPhoneMode) { registerTileUpdateTask(); }
         var taskShape = '';
-        if (args.detail.kind === activation.ActivationKind.launch) {
+        if (args.detail.kind === activation.ActivationKind.launch || !isPhoneMode) {
             if (args.detail.previousExecutionState == activation.ApplicationExecutionState.suspended) {
                 taskShape += '上次关闭原因： suspended\n';
                 // TODO: 挂起状态
@@ -101,9 +101,11 @@ var imageData = []; // 存储所有图片数据
             } else {
                 taskShape += "本程序已被允许后台运行。\n";
             }
-            displayShape("step 的数值：" + Windows.Storage.ApplicationData.current.localSettings.values["step"]);
-            displayShape(taskShape);
-            if (!isPhoneMode) { displayLastBackgroundTaskRun(); }
+            if (!isPhoneMode) {
+                displayShape("step 的数值：" + Windows.Storage.ApplicationData.current.localSettings.values["step"]);
+                displayShape(taskShape);
+                    displayLastBackgroundTaskRun();
+            }
             args.setPromise(WinJS.UI.processAll());
         }
     };

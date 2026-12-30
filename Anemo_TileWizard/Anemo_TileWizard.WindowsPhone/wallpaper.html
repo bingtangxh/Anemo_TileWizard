@@ -1,206 +1,196 @@
 ﻿<!DOCTYPE html>
-<html>
+<html lang="zh-CN">
 <head>
-<meta http-equiv="Content-Type" content="text/html; charset=utf-8"/>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>选择必应壁纸</title>
     <link href="/css/ui-themed.css" rel="stylesheet" />
     <script src="//Microsoft.Phone.WinJS.2.1/js/base.js"></script>
     <script src="//Microsoft.Phone.WinJS.2.1/js/ui.js"></script>
+    <style>
+        html, body { height: 100%; margin: 0; background: #101719; color: #fff; }
+        body { display: -ms-flexbox; display: flex; -ms-flex-direction: column; flex-direction: column; font-family: 'Segoe UI', sans-serif; }
+        header { padding: 12px 16px 8px; -ms-flex-negative: 0; flex-shrink: 0; }
+        header h1 { margin: 0; font-size: 22px; font-weight: 300; }
+        /* Keep the whole source image visible; this preview never alters the delivered file. */
+        #background-container { -ms-flex: 1 1 80px; flex: 1 1 80px; min-height: 80px; margin: 0 12px; background: #172124 url('images/PNG5231.png') center center no-repeat; background-size: contain; }
+        #wallpaper-info { padding: 10px 16px 6px; max-height: 28%; overflow-y: auto; -ms-flex-negative: 0; flex-shrink: 0; }
+        #wallpaper-meta { display: -ms-flexbox; display: flex; -ms-flex-pack: justify; justify-content: space-between; color: #b7c9cc; font-size: 13px; }
+        #wallpaper-title { margin: 5px 0; font-size: 20px; font-weight: 400; line-height: 1.3; }
+        #wallpaper-description { margin: 0; font-size: 14px; line-height: 1.45; }
+        #feedback { padding: 0 16px; max-height: 17%; overflow-y: auto; -ms-flex-negative: 0; flex-shrink: 0; }
+        #shapes, #errors { margin: 5px 0; font-size: 13px; white-space: pre-line; word-wrap: break-word; }
+        #shapes { color: #b7c9cc; }
+        #errors { color: #ffb6ad; }
+        #picker-actions { display: -ms-flexbox; display: flex; padding: 10px 12px 14px; -ms-flex-negative: 0; flex-shrink: 0; }
+        #picker-actions button { -ms-flex: 1 1 0px; flex: 1 1 0; min-width: 0; min-height: 48px; margin: 0; padding: 8px 4px; border: 2px solid #829698; background: #172124; color: #fff; font-size: 15px; }
+        #picker-actions #submit-button { -ms-flex: 1.4 1 0px; flex: 1.4 1 0; margin: 0 8px; background: #02787d; border-color: #02787d; }
+        #picker-actions button:disabled { opacity: 0.4; }
+        #picker-actions button:active { background: #355258; }
+    </style>
     <script>
-        var currentWallpaperIndex = 0; // 当前显示的图片索引
-        var images = []; // 存储所有图片元素
-        var imageData = []; // 存储所有图片数据
-        const isPhoneMode = true;
-        var useLocalImage = true;
-        var imageUrl = '';
-        var inBasket = false;
+        var currentWallpaperIndex = 0;
+        var imageData = [];
         var fileId = "MyBingWallpaper";
-       (function () {
+        var fileOpenPickerUI = null;
+        var isSubmitting = false;
+
+        (function () {
             "use strict";
             var app = WinJS.Application;
-            var activation = Windows.ApplicationModel.Activation;
             app.onactivated = function (args) {
-                getBingWallpaper();
-                var pickerUI = args.detail.fileOpenPickerUI;
-                args.setPromise(WinJS.UI.processAll().then(function () {
-                    // Navigate to either the first scenario or to the last running scenario
-                    // before suspension or termination.
-                    try {
-                        return WinJS.Navigation.navigate("/wallpaper.html", pickerUI);
-                    } catch (e) {
-                        displayError(e.toString());
-                    }
-                    displayShape('Touched me');
-                }));
-                // displayShape(args.detail.toString());
-                // displayShape(String(args.detail.kind === Windows.ApplicationModel.Activation.ActivationKind.fileOpenPicker));
-                
-                if (true) {
-                    document.getElementById("submit-button").addEventListener("click", function (pickerUI) {
-                        
-                        imageUrl = 'https://www.bing.com' + imageData[currentWallpaperIndex].url;
-                        downloadImageToLocal(imageUrl).done(function (file) {
-                            if (file) {
-                                try {
-                                    var isAdded = pickerUI.addFile(fileId, file);
-                                    // var isAdded = WinJS.Navigation.navigate(file.name, pickerUI);
-                                    if (isAdded === Windows.Storage.Pickers.Provider.AddFileResult.added) {
-                                        displayShape("Successfully returned to system: " + file.name);
-                                    } else {
-                                        displayError('Returned file rejected');
-                                        displayShape(isAdded.toString());
-                                    }
-                                } catch (e) {
-                                    displayError(e.toString());
-                                }
-                            }
-                        });
-                        
-                    }, false);
+                if (args.detail.kind !== Windows.ApplicationModel.Activation.ActivationKind.fileOpenPicker) {
+                    displayError("请从其他应用的图片选取器中打开此页面。\nPlease open this page through another app's picture selecting call");
+                    return;
                 }
+                fileOpenPickerUI = args.detail.fileOpenPickerUI;
+                args.setPromise(WinJS.UI.processAll().then(function () {
+                    document.getElementById("prev-button").onclick = prevWallpaper;
+                    document.getElementById("next-button").onclick = nextWallpaper;
+                    document.getElementById("submit-button").onclick = submitImage;
+                    return getBingWallpaper();
+                }));
             };
-            app.oncheckpoint = function (args) {
-                // TODO: 即将挂起此应用程序。在此处保存
-                //需要在挂起中保留的任何状态。您可以使用
-                // WinJS.Application.sessionState 对象，该对象将在
-                //挂起中自动保存和恢复。如果您需要在
-                //挂起应用程序之前完成异步操作，请调用
-                // args.setPromise()。
-            };
-
             app.start();
         })();
-       function displayError(str) {
-           const errors = document.getElementById("errors");
-           errors.textContent = str + '\n' + errors.textContent;
-       }
-       function displayShape(str) {
-           if (true) {
-               const shapes = document.getElementById("shapes");
-               shapes.textContent = str + '\n' + shapes.textContent;
-           }
-       }
-       function getBingWallpaper() {
-           // 首先检查网络状态
-           var connectionProfile = Windows.Networking.Connectivity.NetworkInformation.getInternetConnectionProfile();
-           if (connectionProfile && connectionProfile.getNetworkConnectivityLevel() ===
-               Windows.Networking.Connectivity.NetworkConnectivityLevel.internetAccess) {
-               // 有网络连接，尝试获取Bing壁纸
-               // var useEnglishDescription_CheckBox = document.getElementById("useEnglishDescription_CheckBox");
-               var apiUrl;
-               if (true) {
-                   apiUrl = 'https://www.bing.com/HPImageArchive.aspx?format=js&idx=0&n=8&mkt=en-US'; // n=8 表示获取8张壁纸
-               } else {
-                   apiUrl = 'https://www.bing.com/HPImageArchive.aspx?format=js&idx=0&n=8&mkt=zh-CN'; // n=8 表示获取8张壁纸
-               }
-               apiUrl += '&_ts=' + Date.now();
-               // 使用传统的Promise错误处理方式
-               WinJS.xhr({
-                   url: apiUrl,
-                   timeout: 5000,
-                   headers: {
-                       "Cache-Control": "no-cache",
-                       "Pragma": "no-cache",
-                       "If-Modified-Since": "Thu, 01 Jan 1970 00:00:00 GMT",
-                       //"Accept-Language": "en-US"
-                   }
-               }).then(
-                   function (response) {
-                       try {
-                           var data = JSON.parse(response.responseText);
-                           if (data.images && data.images.length > 0) {
-                               imageData = data.images;
-                               useLocalImage = false;
-                               changeBackground(currentWallpaperIndex);
-                               document.getElementById('prev-button').disabled = false;
-                               document.getElementById('next-button').disabled = false;
-                               return;
-                           }
-                       } catch (e) {
-                           console.error('解析Bing数据失败:', e);
-                           displayError('解析数据失败，已经调用默认的背景，无法设置为锁屏壁纸，也不能复制描述。\nAnalyzing data from Bing failed.');
-                           useLocalImage = true;
-                       }
-                   },
-                   function (error) { // 这是Promise的reject处理函数
-                       console.error('获取Bing壁纸失败:', error);
-                       displayError('获取数据失败，已经调用默认的背景，无法设置为锁屏壁纸，也不能复制描述。看看是不是系统时间不准。\nGetting data from Bing failed. May be it is due to too wrong system date & time.');
-                       useLocalImage = true;
-                   }
-               );
 
-           } else {
-               // 无网络连接，直接使用本地图片
-               displayError('没有互联网连接，已经调用默认的背景，无法设置为锁屏壁纸，也不能复制描述。\nSeems like there is no Internet connection, obtaining wallpaper failed.');
-               console.log('无网络连接，使用本地图片');
-               useLocalImage = true;
-           }
-       }
-       function changeBackground(index) {
-           if (imageData.length > 0 && index >= 0 && index < imageData.length) {
-               var imageUrl = 'https://www.bing.com' + imageData[index].url;
-               document.getElementById('background-container').style.backgroundImage =
-                   'url("' + imageUrl + '")';
-           } else {
-               displayError('imageData.length 为 0 或 index 已经超出边界');
-               return;
-           }
-       }
-       function popup(message) {
-           Windows.UI.Popups.MessageDialog(message).showAsync();
-       }
-       function downloadImageToLocal(imageUrl) {
-           return WinJS.xhr({ url: imageUrl, responseType: 'blob' })
-               .then(function (response) {
-                   // 将 Blob 转换为文件
-                   var blob = response.response;
-                   return Windows.Storage.ApplicationData.current.temporaryFolder.createFileAsync('lockScreenImage.jpg', Windows.Storage.CreationCollisionOption.replaceExisting)
-                       .then(function (file) {
-                           return file.openAsync(Windows.Storage.FileAccessMode.readWrite)
-                               .then(function (stream) {
-                                   var inputStream = blob.msDetachStream();
-                                   return Windows.Storage.Streams.RandomAccessStream.copyAsync(inputStream, stream)
-                                       .then(function () {
-                                           return stream.flushAsync();
-                                       })
-                                       .then(function () {
-                                           stream.close();
-                                           return file;
-                                       });
-                               });
-                       });
-               });
-       }
-       // 明天的壁纸
-       function nextWallpaper() {
-           currentWallpaperIndex = (currentWallpaperIndex - 1 + imageData.length) % imageData.length;
-           changeBackground(currentWallpaperIndex);
-       }
-       // 昨天的壁纸
-       function prevWallpaper() {
-           currentWallpaperIndex = (currentWallpaperIndex + 1) % imageData.length;
-           changeBackground(currentWallpaperIndex);
-       }
-       function submitImage() {
-           try {
-
-           } catch (e) {
-               displayError(e);
-           }
-       }
+        function displayError(text) { document.getElementById("errors").textContent = text; }
+        function displayShape(text) { document.getElementById("shapes").textContent = text; }
+        function updateButtons() {
+            var unavailable = !imageData.length || isSubmitting;
+            document.getElementById("prev-button").disabled = unavailable || imageData.length < 2;
+            document.getElementById("next-button").disabled = unavailable || imageData.length < 2;
+            document.getElementById("submit-button").disabled = unavailable;
+            document.getElementById("submit-button").textContent = isSubmitting ? "Submitting..." : "OK 确定";
+        }
+        function getBingWallpaper() {
+            displayError("");
+            displayShape("Obtaining Bing Wallpaper");
+            updateButtons();
+            var network = Windows.Networking.Connectivity;
+            var profile = network.NetworkInformation.getInternetConnectionProfile();
+            if (!profile || profile.getNetworkConnectivityLevel() !== network.NetworkConnectivityLevel.internetAccess) {
+                displayShape("");
+                displayError("无网络连接 No Internet connection.");
+                document.getElementById("retry-button").hidden = false;
+                return WinJS.Promise.as();
+            }
+            return WinJS.xhr({
+                url: "https://www.bing.com/HPImageArchive.aspx?format=js&idx=0&n=8&mkt=en-US&_ts=" + Date.now(),
+                timeout: 10000,
+                headers: { "Cache-Control": "no-cache", "Pragma": "no-cache" }
+            }).then(function (response) {
+                var data = JSON.parse(response.responseText);
+                if (!data.images || !data.images.length) { throw new Error("Bing did not return any pictures."); }
+                imageData = data.images;
+                currentWallpaperIndex = 0;
+                changeBackground(0);
+                displayShape("");
+                document.getElementById("retry-button").hidden = true;
+                updateButtons();
+            }).then(null, function (error) {
+                displayShape("");
+                displayError("获取壁纸失败，请点击“重新加载”。\nFailed to get the wallpaper, please press \"Reload\"." + (error.message || String(error)));
+                document.getElementById("retry-button").hidden = false;
+                updateButtons();
+            });
+        }
+        function getImageUrl(image) {
+            return image.url.charAt(0) === "/" ? "https://www.bing.com" + image.url : image.url;
+        }
+        function changeBackground(index) {
+            if (!imageData.length || index < 0 || index >= imageData.length) { return; }
+            var image = imageData[index];
+            document.getElementById("background-container").style.backgroundImage = 'url("' + getImageUrl(image) + '")';
+            document.getElementById("wallpaper-title").textContent = image.title || "Bing Wallpaper";
+            document.getElementById("wallpaper-description").textContent = image.copyright || "";
+            document.getElementById("wallpaper-count").textContent = ( imageData.length - index) + " / " + imageData.length;
+            var date = image.startdate || "";
+            document.getElementById("wallpaper-date").textContent = /^\d{8}$/.test(date) ?
+                date.substr(0, 4) + "-" + date.substr(4, 2) + "-" + date.substr(6, 2) : date;
+        }
+        // The list starts with the newest image. Left moves toward older images.
+        function prevWallpaper() {
+            if (!imageData.length || isSubmitting) { return; }
+            currentWallpaperIndex = (currentWallpaperIndex + 1) % imageData.length;
+            changeBackground(currentWallpaperIndex);
+            displayError("");
+            displayShape("");
+        }
+        function nextWallpaper() {
+            if (!imageData.length || isSubmitting) { return; }
+            currentWallpaperIndex = (currentWallpaperIndex - 1 + imageData.length) % imageData.length;
+            changeBackground(currentWallpaperIndex);
+            displayError("");
+            displayShape("");
+        }
+        function submitImage() {
+            if (!imageData.length || isSubmitting) { return; }
+            if (!fileOpenPickerUI || typeof fileOpenPickerUI.addFile !== "function") {
+                displayError("There is no picture submit port in this system.");
+                return;
+            }
+            isSubmitting = true;
+            updateButtons();
+            displayError("");
+            displayShape("Downloading and then submit the original picture...");
+            return downloadImageToLocal(getImageUrl(imageData[currentWallpaperIndex])).then(function (file) {
+                var result = fileOpenPickerUI.addFile(fileId, file);
+                var results = Windows.Storage.Pickers.Provider.AddFileResult;
+                if (result !== results.added && result !== results.alreadyAdded) {
+                    throw new Error("This picture is not accepted. " + result);
+                }
+                displayShape("Picture submitted.");
+            }).then(null, function (error) {
+                displayShape("");
+                displayError("Failed to submit. Please try again.\n" + (error.message || String(error)));
+            }).then(function () {
+                isSubmitting = false;
+                updateButtons();
+            });
+        }
+        function downloadImageToLocal(imageUrl) {
+            return WinJS.xhr({ url: imageUrl, responseType: "blob", timeout: 20000 }).then(function (response) {
+                var blob = response.response;
+                return Windows.Storage.ApplicationData.current.temporaryFolder.createFileAsync(
+                    "lockScreenImage.jpg", Windows.Storage.CreationCollisionOption.replaceExisting
+                ).then(function (file) {
+                    return file.openAsync(Windows.Storage.FileAccessMode.readWrite).then(function (stream) {
+                        var inputStream = blob.msDetachStream();
+                        return Windows.Storage.Streams.RandomAccessStream.copyAsync(inputStream, stream).then(function () {
+                            return stream.flushAsync();
+                        }).then(function () {
+                            inputStream.close();
+                            stream.close();
+                            return file;
+                        }, function (error) {
+                            inputStream.close();
+                            stream.close();
+                            throw error;
+                        });
+                    });
+                });
+            });
+        }
     </script>
-    <title></title>
 </head>
-
 <body>
-    <div id="background-container" style="position:fixed;top:0;left:0;width:100%;height:100%;z-index:-1; background-image:url('images/PNG5231.png');
-        background-size:cover;
-        background-position:center;">
+    <header><h1>Select a Bing Wallpaper</h1></header>
+    <div id="background-container" role="img" aria-label="Current wallpaper full preview"></div>
+    <section id="wallpaper-info" aria-live="polite">
+        <div id="wallpaper-meta"><span id="wallpaper-date">Bing Wallpaper</span><span id="wallpaper-count">0 / 0</span></div>
+        <h2 id="wallpaper-title">Loading...</h2>
+        <p id="wallpaper-description"></p>
+    </section>
+    <div id="feedback" aria-live="polite">
+        <p id="shapes"></p>
+        <p id="errors" role="alert"></p>
+        <button id="retry-button" onclick="getBingWallpaper()" hidden>Reload 重新加载</button>
     </div>
-    <div><h1>啥用都没有，就只是 Placeholder</h1></div>
-    <p id="shapes" style="white-space:pre-line;color:deeppink;"></p>
-    <p id="errors" style="white-space:pre-line;color:red;"></p>
-    <button onclick="prevWallpaper()" id="prev-button" style="margin-right:5px;">←</button>
-    <button onclick="submitImage()" id="submit-button">提交 Sbmt.</button>
-    <button onclick="nextWallpaper()" id="next-button">→</button>
+    <nav id="picker-actions" aria-label="Wallpaper Actions">
+        <button id="prev-button" disabled>←</button>
+        <button id="submit-button" disabled>OK 确定</button>
+        <button id="next-button" disabled>→</button>
+    </nav>
 </body>
 </html>
